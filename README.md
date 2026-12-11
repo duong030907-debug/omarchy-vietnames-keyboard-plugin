@@ -2,7 +2,18 @@
 
 Native Vietnamese input for **Omarchy 4 (Quattro)**. The installer uses Omarchy's built-in Fcitx5 setup, **Input Methods** menu and keyboard status indicator, rather than installing a separate bar or input framework.
 
-## Install
+## Install through Omarchy
+
+Open **Setup > Plugins > Add**, paste the repository URL below, then enable **Vietnamese Keyboard** under Setup > Plugins > Enable.
+
+```bash
+omarchy plugin add https://github.com/duong030907-debug/omarchy-vietnames-keyboard-plugin.git
+omarchy plugin enable community.vietnamese-keyboard
+```
+
+On enable, the plugin offers first-run setup. Choose Set up now, then Telex or VNI. Package installation runs in a visible terminal. If cancelled, disable and re-enable the plugin to retry. Successful setup is remembered across shell restarts.
+
+## Manual installation (alternative)
 
 ```bash
 git clone https://github.com/duong030907-debug/omarchy-vietnames-keyboard-plugin.git
@@ -28,9 +39,9 @@ omarchy-vietnamese apply Telex
 omarchy-vietnamese apply VNI
 ```
 
-### Why not `omarchy plugin add`?
+### Plugin lifecycle
 
-This repository is an **input-method integration package**, not a Quickshell display widget. Omarchy's plugin manager does not execute install hooks or request package-manager privileges. Run `bash install.sh` once to set up the Vietnamese engine. The result is managed through Omarchy's *native* input-method settings.
+The native plugin is a headless service, not an extra bar widget. Adding it clones the repository; enabling it launches the first-run prompt. Disabling or removing the plugin does not uninstall the input engine or undo user keyboard settings.
 
 The installer does not modify Omarchy's shipped `presets.json` or source files and does not replace your keyboard layout. It adds Unikey to the live Fcitx5 input group and one entry to the user's Omarchy menu extension (`~/.config/omarchy/extensions/omarchy-menu.jsonc`).
 
