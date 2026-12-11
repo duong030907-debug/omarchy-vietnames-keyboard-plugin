@@ -10,7 +10,6 @@ import tempfile
 
 HOME = Path.home()
 CONFIG = Path(os.getenv("XDG_CONFIG_HOME") or HOME / ".config")
-F5 = CONFIG / "fcitx5"
 MENU = CONFIG / "omarchy/extensions/omarchy-menu.jsonc"
 ID = "setup.keyboard.vietnamese"
 ENTRY = {
@@ -35,22 +34,6 @@ def atomic(path, text):
     finally:
         if os.path.exists(tmp):
             os.unlink(tmp)
-
-def set_option(data, name, value):
-    pat = re.compile(r"(?m)^" + re.escape(name) + r"=.*$")
-    if pat.search(data):
-        return pat.sub(lambda _: name + "=" + value, data)
-    return data.rstrip() + ("\n" if data.strip() else "") + name + "=" + value + "\n"
-
-def set_hotkeys(data):
-    # Fcitx5 modifier-only shortcuts for Ctrl+Alt in either press order.
-    block = ("[Hotkey/TriggerKeys]\n"
-             "0=Control+Alt_L\n1=Alt+Control_L\n"
-             "2=Control+Alt_R\n3=Alt+Control_R\n\n")
-    pat = re.compile(r"(?ms)^\[Hotkey/TriggerKeys\]\n.*?(?=^\[|\Z)")
-    if pat.search(data):
-        return pat.sub(lambda _: block, data, count=1)
-    return data.rstrip() + ("\n\n" if data.strip() else "") + block
 
 def apply(mode):
     if mode not in ("Telex", "VNI"):
@@ -104,52 +87,51 @@ def install_menu():
 
 def install_hyprland():
     """Install a user-owned, reloadable Hyprland binding without replacing input.lua."""
-    input_lua = CONFIG / "hypr/input.lua"
-    bindings_lua = CONFIG / "hypr/bindings.lua"
+    path = CONFIG / "hypr/bindings.lua"
+    original = path.read_text() if path.exists() else ""
     start = "-- omarchy-vietnamese: begin"
     end = "-- omarchy-vietnamese: end"
-    # Omarchy loads hypr/input.lua and hypr/bindings.lua as separate user modules.
-    # Keep all the existing compositor input options; never assign kb_layout=vi
-    # (Vietnamese Telex/VNI are IMEs, not XKB keyboard layouts).
-    note = ("\n" + start + "\n"
-            "-- Vietnamese input uses Fcitx5 Unikey; keep the XKB layout as-is.\n"
-            "-- Ctrl+Alt binding is configured in hypr/bindings.lua.\n"
-            + end + "\n")
-    old_input = input_lua.read_text() if input_lua.exists() else ""
-    changed = False
-    if start not in old_input:
-        atomic(input_lua, old_input.rstrip() + note)
-        changed = True
-    # Match the native Hyprland-Lua binding syntax and dispatch to Omarchy's
-    # existing input-method controller rather than switching XKB layouts.
-    bind_block = ("\n" + start + "\n"
-                  'o.bind("CTRL + ALT_L", "Switch Vietnamese / English", '
-                  '"omarchy-input-method cycle")\n'
-                  'o.bind("CTRL + ALT_R", "Switch Vietnamese / English", '
-                  '"omarchy-input-method cycle")\n'
-                  + end + "\n")
-    original = bindings_lua.read_text() if bindings_lua.exists() else ""
-    if start not in original:
-        atomic(bindings_lua, original.rstrip() + bind_block)
-        changed = True
-    if not changed:
+    block = start + "\n" + "\n".join(
+        f'o.bind("{mods}", "Switch input language", "omarchy-input-method cycle", {{release = true}})'
+        for mods in ("CTRL + ALT_L", "CTRL + ALT_R", "ALT + CONTROL_L", "ALT + CONTROL_R")
+    ) + "\n" + end
+    if start in original:
+        if end not in original:
+            raise RuntimeError("Incomplete Vietnamese binding block")
+        updated = re.sub(re.escape(start) + r".*?" + re.escape(end),
+                         lambda _: block, original, count=1, flags=re.S)
+    else:
+        updated = original.rstrip() + "\n\n" + block + "\n"
+    if updated == original:
         return
-    errors_before = subprocess.run(["hyprctl", "configerrors"], check=True,
-                                   capture_output=True, text=True).stdout
-    reload = subprocess.run(["hyprctl", "reload"], capture_output=True, text=True)
-    if reload.returncode:
-        raise RuntimeError(reload.stderr.strip() or "Hyprland reload failed")
-    errors_after = subprocess.run(["hyprctl", "configerrors"], check=True,
-                                  capture_output=True, text=True).stdout
-    if errors_after and errors_after != errors_before:
-        raise RuntimeError("Hyprland reports configuration errors: " + errors_after)
-    print("Ctrl+Alt bindings added to ~/.config/hypr/bindings.lua; input.lua preserved")
+    def errors():
+        return subprocess.run(["hyprctl", "configerrors"], check=True,
+                              capture_output=True, text=True).stdout.strip()
+    before = errors()
+    existed = path.exists()
+    atomic(path, updated)
+    try:
+        subprocess.run(["hyprctl", "reload"], check=True)
+        after = errors()
+        if after and after != before:
+            raise RuntimeError(after)
+    except BaseException:
+        if existed:
+            atomic(path, original)
+        else:
+            path.unlink(missing_ok=True)
+        subprocess.run(["hyprctl", "reload"], check=False)
+        raise
 
 def main():
     if len(sys.argv) == 2 and sys.argv[1] == "choose":
         choose()
     elif len(sys.argv) == 3 and sys.argv[1] == "apply":
         apply(sys.argv[2])
+    elif len(sys.argv) == 3 and sys.argv[1] == "setup":
+        apply(sys.argv[2])
+        install_menu()
+        install_hyprland()
     elif len(sys.argv) == 2 and sys.argv[1] == "install-menu":
         install_menu()
     elif len(sys.argv) == 2 and sys.argv[1] == "install-hyprland":
