@@ -1,0 +1,123 @@
+#!/usr/bin/env python3
+"""Native Fcitx5 Unikey config and Omarchy menu extension."""
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+
+HOME = Path.home()
+CONFIG = Path(os.getenv("XDG_CONFIG_HOME") or HOME / ".config")
+F5 = CONFIG / "fcitx5"
+MENU = CONFIG / "omarchy/extensions/omarchy-menu.jsonc"
+ID = "setup.keyboard.vietnamese"
+ENTRY = {
+    "icon": "",
+    "label": "Vietnamese Typing Method",
+    "description": "Change Unikey typing between Telex and VNI",
+    "action": "omarchy-vietnamese choose",
+}
+
+def atomic(path, text):
+    path = path.resolve()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if path.exists() and path.read_text() == text:
+        return
+    mode = path.stat().st_mode & 0o777 if path.exists() else 0o644
+    fd, tmp = tempfile.mkstemp(prefix=".vn-input-", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w") as stream:
+            stream.write(text)
+        os.chmod(tmp, mode)
+        os.replace(tmp, path)
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+
+def set_option(data, name, value):
+    pat = re.compile(r"(?m)^" + re.escape(name) + r"=.*$")
+    if pat.search(data):
+        return pat.sub(lambda _: name + "=" + value, data)
+    return data.rstrip() + ("\n" if data.strip() else "") + name + "=" + value + "\n"
+
+def set_hotkeys(data):
+    # Fcitx5 modifier-only shortcuts for Ctrl+Alt in either press order.
+    block = ("[Hotkey/TriggerKeys]\n"
+             "0=Control+Alt_L\n1=Alt+Control_L\n"
+             "2=Control+Alt_R\n3=Alt+Control_R\n\n")
+    pat = re.compile(r"(?ms)^\[Hotkey/TriggerKeys\]\n.*?(?=^\[|\Z)")
+    if pat.search(data):
+        return pat.sub(lambda _: block, data, count=1)
+    return data.rstrip() + ("\n\n" if data.strip() else "") + block
+
+def apply(mode):
+    if mode not in ("Telex", "VNI"):
+        raise ValueError("Typing method must be Telex or VNI")
+    path = F5 / "conf/unikey.conf"
+    data = path.read_text() if path.exists() else ""
+    # UkInputMethod is an enum: UkTelex=0, UkVNI=1
+    atomic(path, set_option(data, "InputMethod", "0" if mode == "Telex" else "1"))
+    global_config = F5 / "config"
+    data = global_config.read_text() if global_config.exists() else ""
+    atomic(global_config, set_hotkeys(data))
+    subprocess.run(["fcitx5-remote", "-r"], check=True)
+    print("Vietnamese typing style: " + mode)
+
+def choose():
+    result = subprocess.run(
+        ["omarchy-menu-select", "Vietnamese typing method", "Telex", "VNI"],
+        text=True, capture_output=True,
+    )
+    if result.returncode == 1:
+        return
+    if result.returncode:
+        raise RuntimeError(result.stderr.strip() or "Cannot open Omarchy picker")
+    apply(result.stdout.strip())
+
+def install_menu():
+    original = MENU.read_text() if MENU.exists() else "{}\n"
+    # Omarchy JSONC supports whole-line comments and trailing commas.
+    plain = re.sub(r"(?m)^\s*//[^\n]*$", "", original)
+    plain = re.sub(r",(\s*[}\]])", r"\1", plain)
+    try:
+        data = json.loads(plain)
+    except json.JSONDecodeError as exc:
+        raise RuntimeError("Cannot safely merge Omarchy menu extension") from exc
+    if not isinstance(data, dict):
+        raise RuntimeError("Expected an Omarchy menu object")
+    if data.get(ID) == ENTRY:
+        return
+    if ID in data:
+        raise RuntimeError("Vietnamese menu entry already exists; not overwriting")
+    close = original.rfind("}")
+    if close < 0 or original[close + 1:].strip():
+        raise RuntimeError("Unexpected Omarchy menu format")
+    prefix = original[:close]
+    if data and not prefix.rstrip().endswith(","):
+        prefix = prefix.rstrip() + ",\n"
+    elif not data and prefix.strip() == "{":
+        prefix += "\n"
+    updated = prefix + "  " + json.dumps(ID) + ": " + json.dumps(ENTRY, ensure_ascii=False) + "\n" + original[close:]
+    atomic(MENU, updated)
+    print("Added Setup > Keyboard > Vietnamese Typing Method")
+
+def main():
+    if len(sys.argv) == 2 and sys.argv[1] == "choose":
+        choose()
+    elif len(sys.argv) == 3 and sys.argv[1] == "apply":
+        apply(sys.argv[2])
+    elif len(sys.argv) == 2 and sys.argv[1] == "install-menu":
+        install_menu()
+    else:
+        raise ValueError("Usage: omarchy-vietnamese choose|apply Telex|apply VNI|install-menu")
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as exc:
+        print("Vietnamese setup failed: " + str(exc), file=sys.stderr)
+        if sys.argv[1:2] == ["choose"]:
+            subprocess.run(["omarchy-notification-send", "Vietnamese input", str(exc)], check=False)
+        sys.exit(1)
