@@ -91,10 +91,17 @@ def install_hyprland():
     original = path.read_text() if path.exists() else ""
     start = "-- omarchy-vietnamese: begin"
     end = "-- omarchy-vietnamese: end"
-    block = start + "\n" + "\n".join(
-        f'o.bind("{mods}", "Switch input language", "omarchy-input-method cycle", {{release = true}})'
+    # Native removal deletes the manifest. Guard both config loading and
+    # dispatch so stale bindings cannot switch input before the next reload.
+    block = start + "\n" + '''local vn_manifest = os.getenv("HOME") .. "/.config/omarchy/plugins/community.vietnamese-keyboard/manifest.json"
+local vn_plugin = io.open(vn_manifest, "r")
+if vn_plugin then
+  vn_plugin:close()
+''' + "\n".join(
+        f'  o.bind("{mods}", "Switch input language", '
+        '"test -f ~/.config/omarchy/plugins/community.vietnamese-keyboard/manifest.json && omarchy-input-method cycle", {release = true})'
         for mods in ("CTRL + ALT_L", "CTRL + ALT_R", "ALT + CONTROL_L", "ALT + CONTROL_R")
-    ) + "\n" + end
+    ) + "\nend\n" + end
     if start in original:
         if end not in original:
             raise RuntimeError("Incomplete Vietnamese binding block")
