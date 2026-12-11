@@ -121,9 +121,8 @@ def install_hyprland():
     old_input = input_lua.read_text() if input_lua.exists() else ""
     if start not in old_input:
         atomic(input_lua, old_input.rstrip() + note)
-    # Use Hyprland for input switching, not Fcitx's trigger hotkey.
-    # Keep Ctrl+Alt third-key shortcuts available; only the Alt modifier
-    # keysym is bound, and the native controller cycles the IME.
+    # Match the native Hyprland-Lua binding syntax and dispatch to Omarchy's
+    # existing input-method controller rather than switching XKB layouts.
     bind_block = ("\n" + start + "\n"
                   'o.bind("CTRL + ALT_L", "Switch Vietnamese / English", '
                   '"omarchy-input-method cycle")\n'
