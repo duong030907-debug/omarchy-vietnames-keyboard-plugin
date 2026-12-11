@@ -59,11 +59,14 @@ def apply(mode):
     data = path.read_text() if path.exists() else ""
     # UkInputMethod is an enum: UkTelex=0, UkVNI=1
     atomic(path, set_option(data, "InputMethod", "0" if mode == "Telex" else "1"))
+    subprocess.run(["fcitx5-remote", "-r"], check=True)
+    print("Vietnamese typing style: " + mode)
+
+def install_keys():
     global_config = F5 / "config"
     data = global_config.read_text() if global_config.exists() else ""
     atomic(global_config, set_hotkeys(data))
     subprocess.run(["fcitx5-remote", "-r"], check=True)
-    print("Vietnamese typing style: " + mode)
 
 def choose():
     result = subprocess.run(
@@ -75,6 +78,10 @@ def choose():
     if result.returncode:
         raise RuntimeError(result.stderr.strip() or "Cannot open Omarchy picker")
     apply(result.stdout.strip())
+    root = os.environ.get("OMARCHY_PATH", "")
+    native = Path(root) / "default/input-methods/typing_setup.py"
+    if root and native.is_file():
+        subprocess.run([sys.executable, str(native), "add", "unikey"], check=True)
 
 def install_menu():
     original = MENU.read_text() if MENU.exists() else "{}\n"
@@ -110,8 +117,10 @@ def main():
         apply(sys.argv[2])
     elif len(sys.argv) == 2 and sys.argv[1] == "install-menu":
         install_menu()
+    elif len(sys.argv) == 2 and sys.argv[1] == "install-keys":
+        install_keys()
     else:
-        raise ValueError("Usage: omarchy-vietnamese choose|apply Telex|apply VNI|install-menu")
+        raise ValueError("Usage: omarchy-vietnamese choose|apply Telex|apply VNI|install-menu|install-keys")
 
 if __name__ == "__main__":
     try:
