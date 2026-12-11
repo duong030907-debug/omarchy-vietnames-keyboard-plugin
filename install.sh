@@ -24,6 +24,7 @@ python3 "$OMARCHY_PATH/default/input-methods/typing_setup.py" add unikey
 mkdir -p "$HOME/.local/bin"
 install -m 755 "$ROOT/scripts/omarchy-vietnamese.py" "$HOME/.local/bin/omarchy-vietnamese"
 python3 "$HOME/.local/bin/omarchy-vietnamese" apply "$choice"
+python3 "$HOME/.local/bin/omarchy-vietnamese" install-keys
 python3 "$HOME/.local/bin/omarchy-vietnamese" install-menu
 
 echo "Installed Vietnamese ($choice) into Omarchy's native Input Methods."
