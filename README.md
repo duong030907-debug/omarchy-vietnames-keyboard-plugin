@@ -21,7 +21,7 @@ cd omarchy-vietnames-keyboard-plugin
 bash install.sh
 ```
 
-The Omarchy picker asks you to choose **Telex** or **VNI** before making changes. The installer then installs the Arch Linux package `fcitx5-unikey`, restarts Omarchy's Fcitx5 service, adds Unikey to Omarchy's existing input-method group and configures your typing method.
+The Omarchy picker asks you to choose **Telex** or **VNI** before making changes. The installer then installs the Arch Linux package `fcitx5-unikey`, lets Omarchy restart Fcitx5 only if the engine is missing, adds Unikey to Omarchy's existing input-method group and configures your typing method.
 
 ## Native Omarchy controls
 
@@ -43,7 +43,14 @@ omarchy-vietnamese apply VNI
 
 The native plugin is a headless service, not an extra bar widget. Adding it clones the repository; enabling it launches the first-run prompt. Disabling or removing the plugin does not uninstall the input engine or undo user keyboard settings.
 
-The installer does not modify Omarchy's shipped `presets.json` or source files and does not replace your keyboard layout. It adds Unikey to the live Fcitx5 input group and one entry to the user's Omarchy menu extension (`~/.config/omarchy/extensions/omarchy-menu.jsonc`).
+The installer adds one entry to Omarchy's shipped `default/input-methods/presets.json` (sudo if needed), because the native picker has no user preset extension. An Omarchy update may overwrite it; rerun install.sh to restore it. No executable Omarchy source is patched, and your keyboard layout is preserved. It adds Unikey to the live Fcitx5 input group and one entry to the user's Omarchy menu extension (`~/.config/omarchy/extensions/omarchy-menu.jsonc`).
+
+## Updating existing installations
+
+```bash
+omarchy plugin update community.vietnamese-keyboard
+bash ~/.config/omarchy/plugins/community.vietnamese-keyboard/install.sh
+```
 
 ## Troubleshooting
 
