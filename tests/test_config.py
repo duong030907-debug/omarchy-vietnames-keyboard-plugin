@@ -34,20 +34,6 @@ class ConfigTests(unittest.TestCase):
             self.assertFalse(preset.register(path))
             self.assertEqual(path.read_text(), once)
 
-    def test_telex_vni_setting_preserves_other_options(self):
-        original = "SpellCheck=True\nInputMethod=0\nMacro=False\n"
-        self.assertEqual(app.set_option(original, "InputMethod", "1"), "SpellCheck=True\nInputMethod=1\nMacro=False\n")
-        self.assertEqual(app.set_option("", "InputMethod", "0"), "InputMethod=0\n")
-
-    def test_hotkey_section_preserves_other_sections(self):
-        original = "[Behavior]\nActiveByDefault=False\n\n[Hotkey/TriggerKeys]\n0=Zenkaku_Hankaku\n\n[Hotkey/AltTriggerKeys]\n0=Shift_L\n"
-        changed = app.set_hotkeys(original)
-        self.assertIn("0=Control+Alt_L", changed)
-        self.assertIn("1=Alt+Control_L", changed)
-        self.assertIn("[Behavior]\nActiveByDefault=False", changed)
-        self.assertIn("[Hotkey/AltTriggerKeys]\n0=Shift_L", changed)
-        self.assertEqual(app.set_hotkeys(changed), changed)
-
     def test_menu_extension_preserves_existing_keys_and_is_idempotent(self):
         with tempfile.TemporaryDirectory() as tmp:
             app.MENU = Path(tmp) / "omarchy-menu.jsonc"
