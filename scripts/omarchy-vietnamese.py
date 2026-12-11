@@ -55,11 +55,12 @@ def set_hotkeys(data):
 def apply(mode):
     if mode not in ("Telex", "VNI"):
         raise ValueError("Typing method must be Telex or VNI")
-    path = F5 / "conf/unikey.conf"
-    data = path.read_text() if path.exists() else ""
-    # UkInputMethod is an enum: UkTelex=0, UkVNI=1
-    atomic(path, set_option(data, "InputMethod", "0" if mode == "Telex" else "1"))
-    subprocess.run(["fcitx5-remote", "-r"], check=True)
+    # Use the live addon API; enum values are names, not numeric indexes.
+    subprocess.run(["busctl", "--user", "--auto-start=no", "call",
+                    "org.fcitx.Fcitx5", "/controller",
+                    "org.fcitx.Fcitx.Controller1", "SetConfig", "sv",
+                    "fcitx://config/addon/unikey", "a{sv}", "1",
+                    "InputMethod", "s", mode], check=True)
     print("Vietnamese typing style: " + mode)
 
 
@@ -73,10 +74,6 @@ def choose():
     if result.returncode:
         raise RuntimeError(result.stderr.strip() or "Cannot open Omarchy picker")
     apply(result.stdout.strip())
-    root = os.environ.get("OMARCHY_PATH", "")
-    native = Path(root) / "default/input-methods/typing_setup.py"
-    if root and native.is_file():
-        subprocess.run([sys.executable, str(native), "add", "unikey"], check=True)
 
 def install_menu():
     original = MENU.read_text() if MENU.exists() else "{}\n"
@@ -119,8 +116,10 @@ def install_hyprland():
             "-- Ctrl+Alt binding is configured in hypr/bindings.lua.\n"
             + end + "\n")
     old_input = input_lua.read_text() if input_lua.exists() else ""
+    changed = False
     if start not in old_input:
         atomic(input_lua, old_input.rstrip() + note)
+        changed = True
     # Match the native Hyprland-Lua binding syntax and dispatch to Omarchy's
     # existing input-method controller rather than switching XKB layouts.
     bind_block = ("\n" + start + "\n"
@@ -132,6 +131,9 @@ def install_hyprland():
     original = bindings_lua.read_text() if bindings_lua.exists() else ""
     if start not in original:
         atomic(bindings_lua, original.rstrip() + bind_block)
+        changed = True
+    if not changed:
+        return
     errors_before = subprocess.run(["hyprctl", "configerrors"], check=True,
                                    capture_output=True, text=True).stdout
     reload = subprocess.run(["hyprctl", "reload"], capture_output=True, text=True)
