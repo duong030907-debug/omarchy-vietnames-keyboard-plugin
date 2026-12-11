@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("omarchy_vietnamese", ROOT / "scripts/omarchy-vietnamese.py")
@@ -12,6 +13,27 @@ app = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(app)
 
 class ConfigTests(unittest.TestCase):
+    def test_live_typing_mode(self):
+        with patch.object(app.subprocess, "run") as run:
+            app.apply("VNI")
+            args = run.call_args.args[0]
+            self.assertIn("--auto-start=no", args)
+            self.assertEqual(args[-3:], ["InputMethod", "s", "VNI"])
+
+    def test_native_preset_idempotent(self):
+        spec = importlib.util.spec_from_file_location("preset", ROOT / "scripts/register-preset.py")
+        preset = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(preset)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "presets.json"
+            path.write_text('{"mozc":{"label":"Japanese"}}')
+            self.assertTrue(preset.register(path))
+            once = path.read_text()
+            self.assertEqual(json.loads(once)["unikey"]["label"], "Vietnamese (Unikey)")
+            self.assertEqual(json.loads(once)["mozc"]["label"], "Japanese")
+            self.assertFalse(preset.register(path))
+            self.assertEqual(path.read_text(), once)
+
     def test_telex_vni_setting_preserves_other_options(self):
         original = "SpellCheck=True\nInputMethod=0\nMacro=False\n"
         self.assertEqual(app.set_option(original, "InputMethod", "1"), "SpellCheck=True\nInputMethod=1\nMacro=False\n")
