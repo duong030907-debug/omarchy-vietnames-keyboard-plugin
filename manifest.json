@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "community.vietnamese-keyboard",
+  "name": "Vietnamese Keyboard",
+  "version": "1.0.0",
+  "author": "duong030907-debug",
+  "description": "Native Omarchy Vietnamese input setup with Telex and VNI",
+  "kinds": [
+    "service"
+  ],
+  "entryPoints": {
+    "service": "Service.qml"
+  }
+}
