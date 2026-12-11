@@ -25,8 +25,9 @@ mkdir -p "$HOME/.local/bin"
 install -m 755 "$ROOT/scripts/omarchy-vietnamese.py" "$HOME/.local/bin/omarchy-vietnamese"
 python3 "$HOME/.local/bin/omarchy-vietnamese" apply "$choice"
 python3 "$HOME/.local/bin/omarchy-vietnamese" install-keys
+python3 "$HOME/.local/bin/omarchy-vietnamese" install-hyprland
 python3 "$HOME/.local/bin/omarchy-vietnamese" install-menu
 
 echo "Installed Vietnamese ($choice) into Omarchy's native Input Methods."
-echo "Ctrl+Alt toggles input; Super+Space remains the launcher."
+echo "Ctrl+Alt toggles input through Hyprland; Super+Space remains the launcher."
 echo "Change typing style: Setup > Keyboard > Vietnamese Typing Method."
