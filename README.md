@@ -16,7 +16,7 @@ The Omarchy picker asks you to choose **Telex** or **VNI** before making changes
 
 - **Setup > Keyboard > Input Methods:** Enable, disable or reorder Unikey using Omarchy's native input-method picker, alongside the other input methods.
 - **Setup > Keyboard > Vietnamese Typing Method:** Choose Telex or VNI through a native Omarchy picker. This is added through the supported user menu extension.
-- **Ctrl + Alt:** Configured as the Fcitx5 trigger for switching between English and Vietnamese (modifier-only combination, either order). This may conflict with other Ctrl+Alt shortcuts, and requires testing on your keyboard.
+- **Ctrl + Alt:** Configured in the user's `~/.config/hypr/bindings.lua` to invoke Omarchy's own `omarchy-input-method cycle` command; the plugin also marks its integration in `~/.config/hypr/input.lua` without changing keyboard layouts. Modifier-only bindings require testing on the user's Hyprland version.
 - **Super + Space:** Remains the Omarchy launcher.
 - **Super + I:** Omarchy's built-in input-method cycling continues to work.
 
@@ -38,6 +38,6 @@ The installer does not modify Omarchy's shipped `presets.json` or source files a
 
 Use `fcitx5-remote -l` to list input methods, `fcitx5-remote -n` to show the active engine, and `omarchy-restart-xcompose` to restart the input service if Unikey does not appear.
 
-To restore a previous toggle shortcut, edit `[Hotkey/TriggerKeys]` in `~/.config/fcitx5/config` or use Fcitx5's configuration tool. Modifier-only shortcuts can consume key combinations used by other applications.
+To remove the Ctrl+Alt shortcut, delete the block between `-- omarchy-vietnamese: begin` and `-- omarchy-vietnamese: end` in `~/.config/hypr/bindings.lua`, then run `hyprctl reload`. Modifier-only shortcuts can conflict with applications and may not work with every Hyprland version.
 
 **Verification:** The setup paths and integration APIs match the Omarchy Quattro source. End-to-end installation, typing and Ctrl+Alt behavior still need testing on a running Omarchy 4 desktop.
