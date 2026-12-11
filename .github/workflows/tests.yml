@@ -1,0 +1,16 @@
+name: Tests
+on:
+  push:
+  pull_request:
+
+jobs:
+  scripts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check Bash syntax
+        run: bash -n install.sh
+      - name: Check Python syntax
+        run: python3 -m py_compile scripts/omarchy-vietnamese.py
+      - name: Run tests
+        run: python3 -m unittest discover -s tests -v
