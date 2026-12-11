@@ -2,7 +2,7 @@
 set -euo pipefail
 ROOT="$(cd -- "$(dirname -- "$0")" && pwd)"
 
-if [[ -z "$OMARCHY_PATH" || ! -f "$OMARCHY_PATH/default/input-methods/typing_setup.py" ]]; then
+if [[ -z "${OMARCHY_PATH:-}" || ! -f "${OMARCHY_PATH:-}/default/input-methods/typing_setup.py" ]]; then
   echo "Requires Omarchy 4 native Input Methods support." >&2
   exit 1
 fi
