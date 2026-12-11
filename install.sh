@@ -37,12 +37,8 @@ python3 "$OMARCHY_PATH/default/input-methods/typing_setup.py" add unikey
 
 mkdir -p "$HOME/.local/bin"
 install -m 755 "$ROOT/scripts/omarchy-vietnamese.py" "$HOME/.local/bin/omarchy-vietnamese"
-python3 "$HOME/.local/bin/omarchy-vietnamese" apply "$choice"
-python3 "$HOME/.local/bin/omarchy-vietnamese" install-hyprland
-python3 "$HOME/.local/bin/omarchy-vietnamese" install-menu
+python3 "$HOME/.local/bin/omarchy-vietnamese" setup "$choice"
 
-state="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy-vietnamese"
-mkdir -p "$state"
 touch "$state/configured"
 
 echo "Installed Vietnamese ($choice) into Omarchy's native Input Methods."
