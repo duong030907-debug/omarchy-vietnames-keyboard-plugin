@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 ROOT="$(cd -- "$(dirname -- "$0")" && pwd)"
+state="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy-vietnamese"
+mkdir -p "$state"
+exec 8>"$state/install.lock"
+flock -n 8 || { echo "Setup already running"; exit 1; }
 
 if [[ -z "${OMARCHY_PATH:-}" || ! -f "${OMARCHY_PATH:-}/default/input-methods/typing_setup.py" ]]; then
   echo "Requires Omarchy 4 native Input Methods support." >&2
@@ -16,9 +20,19 @@ if ! choice="$(omarchy-menu-select "Vietnamese typing method" "Telex" "VNI")"; t
 fi
 case "$choice" in Telex|VNI) ;; *) echo "Unexpected selection: $choice" >&2; exit 1 ;; esac
 
-omarchy-pkg-add fcitx5-unikey
-omarchy-restart-xcompose
-# Native Omarchy API used by Setup > Keyboard > Input Methods
+# The native picker only lists presets and currently selected engines.
+# Register a persistent catalog entry, without replacing the picker.
+preset="$OMARCHY_PATH/default/input-methods/presets.json"
+if [[ -w "$preset" ]]; then
+  python3 "$ROOT/scripts/register-preset.py" "$preset"
+else
+  sudo python3 "$ROOT/scripts/register-preset.py" "$preset"
+fi
+if ! pacman -Q fcitx5-unikey >/dev/null 2>&1; then
+  omarchy-pkg-add fcitx5-unikey
+fi
+systemctl --user is-active --quiet omarchy-fcitx5.service || systemctl --user start omarchy-fcitx5.service
+# Native add loads a missing engine and restarts only if necessary.
 python3 "$OMARCHY_PATH/default/input-methods/typing_setup.py" add unikey
 
 mkdir -p "$HOME/.local/bin"
