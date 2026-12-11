@@ -46,5 +46,34 @@ class ConfigTests(unittest.TestCase):
             app.install_menu()
             self.assertEqual(app.MENU.read_text(), once)
 
+    def test_menu_extension_inserts_comma_before_trailing_comment(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "omarchy-menu.jsonc"
+            comment = "  // custom menu ends here }"
+            path.write_text('{\n  "setup.my-custom": {}\n' + comment + '\n}\n')
+            with patch.object(app, "MENU", path):
+                app.install_menu()
+                once = path.read_text()
+                self.assertIn('  "setup.my-custom": {},\n' + comment + "\n", once)
+                parsed = json.loads(once.replace(comment, ""))
+                self.assertEqual(parsed, {"setup.my-custom": {}, app.ID: app.ENTRY})
+                app.install_menu()
+                self.assertEqual(path.read_text(), once)
+
+    def test_binding_guard_only_applies_to_plugin_install(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            config = Path(tmp)
+            path = config / "hypr/bindings.lua"
+            with patch.object(app, "CONFIG", config), patch.object(app.subprocess, "run") as run:
+                run.return_value.stdout = ""
+                app.install_hyprland(plugin_install=True)
+                self.assertIn(str(config / "omarchy/plugins/community.vietnamese-keyboard/manifest.json"), path.read_text())
+                self.assertEqual(path.read_text().count("&& omarchy-input-method cycle"), 4)
+                app.install_hyprland()
+                manual = path.read_text()
+                self.assertEqual(manual.count('"omarchy-input-method cycle"'), 4)
+                self.assertEqual(manual.count("-- omarchy-vietnamese: begin"), 1)
+                self.assertNotIn("manifest.json", manual)
+
 if __name__ == "__main__":
     unittest.main()

@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -61,8 +62,8 @@ def choose():
 def install_menu():
     original = MENU.read_text() if MENU.exists() else "{}\n"
     # Omarchy JSONC supports whole-line comments and trailing commas.
-    plain = re.sub(r"(?m)^\s*//[^\n]*$", "", original)
-    plain = re.sub(r",(\s*[}\]])", r"\1", plain)
+    uncommented = re.sub(r"(?m)^[ \t]*//[^\n]*$", lambda match: " " * len(match[0]), original)
+    plain = re.sub(r",(\s*[}\]])", r"\1", uncommented)
     try:
         data = json.loads(plain)
     except json.JSONDecodeError as exc:
@@ -73,35 +74,41 @@ def install_menu():
         return
     if ID in data:
         raise RuntimeError("Vietnamese menu entry already exists; not overwriting")
-    close = original.rfind("}")
-    if close < 0 or original[close + 1:].strip():
-        raise RuntimeError("Unexpected Omarchy menu format")
+    close = uncommented.rfind("}")
     prefix = original[:close]
-    if data and not prefix.rstrip().endswith(","):
-        prefix = prefix.rstrip() + ",\n"
-    elif not data and prefix.strip() == "{":
+    tokens = uncommented[:close].rstrip()
+    if data and not tokens.endswith(","):
+        insert = len(tokens)
+        prefix = prefix[:insert] + "," + prefix[insert:]
+    if not prefix.endswith("\n"):
         prefix += "\n"
     updated = prefix + "  " + json.dumps(ID) + ": " + json.dumps(ENTRY, ensure_ascii=False) + "\n" + original[close:]
     atomic(MENU, updated)
     print("Added Setup > Keyboard > Vietnamese Typing Method")
 
-def install_hyprland():
+def install_hyprland(plugin_install=False):
     """Install a user-owned, reloadable Hyprland binding without replacing input.lua."""
     path = CONFIG / "hypr/bindings.lua"
     original = path.read_text() if path.exists() else ""
     start = "-- omarchy-vietnamese: begin"
     end = "-- omarchy-vietnamese: end"
-    # Native removal deletes the manifest. Guard both config loading and
-    # dispatch so stale bindings cannot switch input before the next reload.
-    block = start + "\n" + '''local vn_manifest = os.getenv("HOME") .. "/.config/omarchy/plugins/community.vietnamese-keyboard/manifest.json"
-local vn_plugin = io.open(vn_manifest, "r")
-if vn_plugin then
-  vn_plugin:close()
-''' + "\n".join(
-        f'  o.bind("{mods}", "Switch input language", '
-        '"test -f ~/.config/omarchy/plugins/community.vietnamese-keyboard/manifest.json && omarchy-input-method cycle", {release = true})'
+    command = "omarchy-input-method cycle"
+    manifest = CONFIG / "omarchy/plugins/community.vietnamese-keyboard/manifest.json"
+    if plugin_install:
+        command = f"test -f {shlex.quote(str(manifest))} && {command}"
+    bindings = [
+        f'o.bind("{mods}", "Switch input language", {json.dumps(command, ensure_ascii=False)}, {{release = true}})'
         for mods in ("CTRL + ALT_L", "CTRL + ALT_R", "ALT + CONTROL_L", "ALT + CONTROL_R")
-    ) + "\nend\n" + end
+    ]
+    if plugin_install:
+        bindings = [
+            f"local vn_plugin = io.open({json.dumps(str(manifest), ensure_ascii=False)}, \"r\")",
+            "if vn_plugin then",
+            "  vn_plugin:close()",
+            *("  " + binding for binding in bindings),
+            "end",
+        ]
+    block = "\n".join([start, *bindings, end])
     if start in original:
         if end not in original:
             raise RuntimeError("Incomplete Vietnamese binding block")
@@ -135,10 +142,10 @@ def main():
         choose()
     elif len(sys.argv) == 3 and sys.argv[1] == "apply":
         apply(sys.argv[2])
-    elif len(sys.argv) == 3 and sys.argv[1] == "setup":
+    elif sys.argv[1:2] == ["setup"] and len(sys.argv) >= 3 and sys.argv[3:] in ([], ["--plugin"]):
         apply(sys.argv[2])
         install_menu()
-        install_hyprland()
+        install_hyprland(plugin_install=len(sys.argv) == 4)
     elif len(sys.argv) == 2 and sys.argv[1] == "install-menu":
         install_menu()
     elif len(sys.argv) == 2 and sys.argv[1] == "install-hyprland":

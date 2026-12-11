@@ -37,7 +37,12 @@ python3 "$OMARCHY_PATH/default/input-methods/typing_setup.py" add unikey
 
 mkdir -p "$HOME/.local/bin"
 install -m 755 "$ROOT/scripts/omarchy-vietnamese.py" "$HOME/.local/bin/omarchy-vietnamese"
-python3 "$HOME/.local/bin/omarchy-vietnamese" setup "$choice"
+setup_args=(setup "$choice")
+plugin_dir="${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/plugins/community.vietnamese-keyboard"
+if [[ "$ROOT/manifest.json" -ef "$plugin_dir/manifest.json" ]]; then
+  setup_args+=(--plugin)
+fi
+python3 "$HOME/.local/bin/omarchy-vietnamese" "${setup_args[@]}"
 
 touch "$state/configured"
 
