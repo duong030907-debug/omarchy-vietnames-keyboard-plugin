@@ -62,11 +62,6 @@ def apply(mode):
     subprocess.run(["fcitx5-remote", "-r"], check=True)
     print("Vietnamese typing style: " + mode)
 
-def install_keys():
-    global_config = F5 / "config"
-    data = global_config.read_text() if global_config.exists() else ""
-    atomic(global_config, set_hotkeys(data))
-    subprocess.run(["fcitx5-remote", "-r"], check=True)
 
 def choose():
     result = subprocess.run(
@@ -126,9 +121,9 @@ def install_hyprland():
     old_input = input_lua.read_text() if input_lua.exists() else ""
     if start not in old_input:
         atomic(input_lua, old_input.rstrip() + note)
-    # A chord with two modifiers must bind to a modifier keysym.
-    # Bind left/right Alt while Control is held; the existing native
-    # omarchy-input-method script handles cycling and status indicator.
+    # Use Hyprland for input switching, not Fcitx's trigger hotkey.
+    # Keep Ctrl+Alt third-key shortcuts available; only the Alt modifier
+    # keysym is bound, and the native controller cycles the IME.
     bind_block = ("\n" + start + "\n"
                   'o.bind("CTRL + ALT_L", "Switch Vietnamese / English", '
                   '"omarchy-input-method cycle")\n'
@@ -156,12 +151,10 @@ def main():
         apply(sys.argv[2])
     elif len(sys.argv) == 2 and sys.argv[1] == "install-menu":
         install_menu()
-    elif len(sys.argv) == 2 and sys.argv[1] == "install-keys":
-        install_keys()
     elif len(sys.argv) == 2 and sys.argv[1] == "install-hyprland":
         install_hyprland()
     else:
-        raise ValueError("Usage: omarchy-vietnamese choose|apply Telex|apply VNI|install-menu|install-keys|install-hyprland")
+        raise ValueError("Usage: omarchy-vietnamese choose|apply Telex|apply VNI|install-menu|install-hyprland")
 
 if __name__ == "__main__":
     try:
